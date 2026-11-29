@@ -45,8 +45,10 @@ python experiments/metr_la/code/run.py --bundle experiments/metr_la/bundle --roo
 python experiments/metr_la/analysis/score_and_audit.py --root experiments/metr_la --results work/metr_la/results
 
 python experiments/pems_bay/code/run_bay.py
+python experiments/pems_bay/code/source_structure.py source
 python experiments/pems_bay/code/evaluate.py source
 python experiments/pems_bay/code/evaluate.py target
+python experiments/pems_bay/code/source_structure.py compare
 ```
 
 The Beijing five-seed input control in Section IV-A uses its own seed range (300–304) and the original FP graph classifier. Run it after constructing the Beijing daily records.
@@ -84,6 +86,11 @@ python "$control/mechanisms.py" LA
 python "$control/natural.py"
 python "$control/stable.py"
 python "$control/summarize.py"
+python "$control/beijing_cross.py" --out work/checks/beijing
+python "$control/beijing_cross.py" --out work/checks/beijing --summarize
+python "$control/matched_initialization.py" --out work/checks/initialization
+python "$control/matched_initialization.py" --out work/checks/initialization --summarize
+python "$control/mechanism_bands.py" --input analysis/controls/mechanisms --out work/checks/mechanism_bands.csv
 python analysis/audits/audit_topology.py
 python analysis/audits/audit_initialization.py
 ```
@@ -97,4 +104,8 @@ python analysis/audits/audit_initialization.py
 | Naturally incomplete histories, paired intervals and outcome availability | `analysis/controls/natural_intervals.csv` and `natural_strata.csv` |
 | Degree distributions, normalization and initialization | CSVs generated in `analysis/audits/` |
 
-The mechanism grid uses pointwise seed/date-block intervals. These 70 exploratory comparisons have no multiplicity adjustment. The natural-outage analysis can score only histories with an observable outcome.
+The crossed Beijing run varies the boundary of the content pipeline independently of the mask graph. In `work/checks/beijing/summary.csv`, RR, RD, DR and DD index the content boundary first, then the mask boundary (R for retrospective, D for same-day). The edge contrasts keep the content logits and local comparator fixed. The interaction is (DD − DR) − (RD − RR).
+
+The implementation check uses FP, orientation 0, and five archived CUDA fits that can also be regenerated with the training commands above. It verifies the initial parameter digest and the fitted checkpoint, replays the stored GPU weights on CPU and refits the CPU branches from the matching initial tensors. The default and matched CPU refits use the same random stream for dropout and the incoming/incoming normalization from the topology comparison. The output `work/checks/initialization/seeds.csv` reports paired two-month means by seed. The graph randomizer is the `comparisons` function in `analysis/replay/code/replay.py`, and `analysis/controls/code/topology.py` fits the resulting graphs.
+
+The mechanism grid reports pointwise seed/date-block intervals and an approximate simultaneous band for the family of 70 cells. Within each city the 35 cells reuse the same 4,000 draws. The city-specific critical value is the 97.5th percentile of the maximum absolute centered deviation divided by the cell's bootstrap standard deviation. The two-city Bonferroni allocation targets 95% family coverage. The grid is exploratory. The natural-outage analysis can score only histories with an observable outcome.

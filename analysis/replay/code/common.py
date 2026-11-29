@@ -96,11 +96,17 @@ def tensorview(v,mode):
     z=features[mode]
     return torch.from_numpy(z if p is None else p@z), (None if p is None else packed(p))
 
-def fit(views,mode,seed,base=None,return_state=False):
+def fit(views,mode,seed,base=None,return_state=False,initial=None,trace=None):
     torch.manual_seed(seed)
     train, val=(tensorview(views[k],mode) for k in ('train','val'))
     w0=nn.Linear(train[0].shape[1],128);w1=nn.Linear(128,2)
     for w in (w0,w1):nn.init.xavier_uniform_(w.weight);nn.init.zeros_(w.bias)
+    if initial is not None:
+        # Copy after the usual draws so the CPU dropout stream is identical.
+        with torch.no_grad():
+            for dst,src in zip((*w0.parameters(),*w1.parameters()),initial,strict=True):
+                assert dst.shape == src.shape and dst.dtype == src.dtype
+                dst.copy_(src)
     def logits(k,t,training):
         z,p=t; h=F.dropout(F.relu(w0(z)),.5,training)
         z=F.linear(h,w1.weight)
@@ -115,6 +121,8 @@ def fit(views,mode,seed,base=None,return_state=False):
             best,chosen=f,epoch
             state=[w.detach().clone() for w in (*w0.parameters(),*w1.parameters())]
         elif epoch-chosen>=50: break
+    if trace is not None:
+        trace.update(best_epoch=chosen+1, epochs_ran=epoch+1, validation_f1=best)
     with torch.no_grad():
         for dst,src in zip((*w0.parameters(),*w1.parameters()),state):dst.copy_(src)
         pred={k:logits(k,tensorview(v,mode),False).numpy() for k,v in views.items()}
